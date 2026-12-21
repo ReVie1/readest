@@ -417,15 +417,40 @@ export class StatisticsDb {
   }
 
   /** Per-book totals, most recently read first; only `md5` when given. */
-  async getBookStats(md5?: string): Promise<BookStats[]> {
+  async getBookStats(
+    md5?: string,
+    interval?: { start: number; end: number },
+  ): Promise<BookStats[]> {
+    const where = [];
+    const params: (number | string)[] = [];
+    if (md5) {
+      where.push('b.md5 = ?');
+      params.push(md5);
+    }
+    if (interval) {
+      where.push('p.start_time >= ? AND p.start_time < ?');
+      params.push(interval.start, interval.end);
+    }
     return this.db.select<BookStats>(
       `SELECT b.md5 AS md5, b.title AS title, b.authors AS authors,
               SUM(p.duration) AS seconds, COUNT(DISTINCT p.page) AS pages,
               MAX(p.start_time + p.duration) AS lastRead
        FROM page_stat_data p JOIN book b ON b.id = p.id_book
-       ${md5 ? 'WHERE b.md5 = ?' : ''}
+       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
        GROUP BY b.md5 ORDER BY lastRead DESC`,
-      md5 ? [md5] : [],
+      params,
+    );
+  }
+
+  /** Only materialize individual visits when the reader requests a data export. */
+  async getReportEvents({ start, end }: { start: number; end: number }) {
+    return this.db.select<
+      Pick<PageStatEvent, 'bookMd5' | 'page' | 'startTime' | 'duration' | 'totalPages'>
+    >(
+      `SELECT b.md5 AS bookMd5, p.page, p.start_time AS startTime, p.duration, p.total_pages AS totalPages
+       FROM page_stat_data p JOIN book b ON b.id = p.id_book
+       WHERE p.start_time >= ? AND p.start_time < ? ORDER BY p.start_time, b.md5, p.page`,
+      [start, end],
     );
   }
 

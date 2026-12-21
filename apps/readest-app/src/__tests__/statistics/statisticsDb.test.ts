@@ -562,3 +562,28 @@ describe('library reading paces', () => {
     expect((await stats.getMedianPageDurationsSecs())['percents']).toBe(50);
   });
 });
+
+it('counts distinct pages and time only within the half-open report interval', async () => {
+  const stats = StatisticsDb.from(await freshStatsDb());
+  const id = await stats.upsertBook({ bookMd5: 'x', title: 'North', authors: 'A' });
+  for (const [page, startTime] of [
+    [1, 999],
+    [2, 1000],
+    [2, 1001],
+    [3, 2000],
+  ] as const) {
+    await stats.insertPageEvent(id, { page, startTime, duration: 10, totalPages: 3 });
+  }
+  expect(await stats.getReportEvents({ start: 1000, end: 2000 })).toEqual(
+    [1000, 1001].map((startTime) => ({
+      bookMd5: 'x',
+      page: 2,
+      startTime,
+      duration: 10,
+      totalPages: 3,
+    })),
+  );
+  expect(await stats.getBookStats(undefined, { start: 1000, end: 2000 })).toMatchObject([
+    { md5: 'x', seconds: 20, pages: 1, lastRead: 1011 },
+  ]);
+});
