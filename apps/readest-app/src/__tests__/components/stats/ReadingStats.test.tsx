@@ -243,6 +243,31 @@ describe('ReadingStatsDialog', () => {
     await act(async () => setReadingStatsDialogVisible(true));
   };
 
+  it('opens Reading Reports and sorts the selected period by pages', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-21T12:00:00'), toFake: ['Date'] });
+    using _canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const getBookStats = vi.fn(async () => [
+      { md5: 'a', title: 'North', authors: 'A', seconds: 300, pages: 1 },
+      { md5: 'b', title: 'South', authors: 'A', seconds: 180, pages: 2 },
+    ]);
+    db.open.mockResolvedValue({
+      ...emptySpeeds,
+      getQuarterHourDurations: async () => [
+        { quarter: Math.floor(Date.now() / 900000), seconds: 480 },
+      ],
+      getReadingTotals: async () => ({ seconds: 480, books: 2, pages: 3 }),
+      getBookStats,
+    });
+    await openDialog();
+    fireEvent.click(await screen.findByRole('button', { name: /Reading Reports/ }));
+    const list = await screen.findByRole('list', { name: 'Book rankings' });
+    expect(list.firstElementChild?.textContent).toContain('North');
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'pages' } });
+    expect(list.firstElementChild?.textContent).toContain('South');
+    fireEvent.change(screen.getByLabelText('Sort order'), { target: { value: 'asc' } });
+    expect(list.firstElementChild?.textContent).toContain('North');
+  });
+
   // Speed with no language (saved before languages were recorded, v0.12.26):
   // its books' library languages as `books` lists them.
   const unnamedSpeed = async (books: Book[], fromDisk = false) => {

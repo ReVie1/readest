@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MdCalendarMonth, MdChecklist, MdMenuBook } from 'react-icons/md';
+import { MdCalendarMonth, MdChecklist, MdMenuBook, MdInsights } from 'react-icons/md';
 import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
@@ -22,6 +22,7 @@ import SubPageHeader from '@/components/settings/SubPageHeader';
 import { formatDuration } from '@/utils/duration';
 import { eventDispatcher } from '@/utils/event';
 import { getLocale } from '@/utils/misc';
+import ReadingReports from './ReadingReports';
 import ReadingTimeChart from './ReadingTimeChart';
 import ReadingHeatmap from './ReadingHeatmap';
 import ReadingCalendar from './ReadingCalendar';
@@ -94,13 +95,14 @@ const readStats = async (db: StatisticsDb, appService: AppService): Promise<Read
  * A sub-page of the dialog, or null for the statistics themselves. A book's
  * page sits under Statistics by Book.
  */
-type StatsPage = 'calendar' | 'books' | 'speed' | { book: StatBook } | null;
+type StatsPage = 'calendar' | 'books' | 'speed' | 'reports' | { book: StatBook } | null;
 
 const parentOf = (page: StatsPage): StatsPage =>
   typeof page === 'object' && page ? 'books' : null;
 const depthOf = (page: StatsPage) => (!page ? 0 : typeof page === 'object' ? 2 : 1);
 
-const PAGE_ENTRY: Record<'calendar' | 'books' | 'speed', string> = {
+const PAGE_ENTRY: Record<'calendar' | 'books' | 'speed' | 'reports', string> = {
+  reports: 'stats.reports',
   calendar: 'stats.readingCalendar',
   books: 'stats.books',
   speed: 'stats.readingSpeed',
@@ -204,6 +206,22 @@ const ReadingStatsContent: React.FC<ReadingStatsContentProps> = ({ page, onPage 
   // A speed rarely fits beside its label on a phone: it then moves below the
   // label instead of squeezing it, since long words can't break (#7892).
   const speedRow = 'flex-wrap py-3';
+
+  if (page === 'reports') {
+    return (
+      <div ref={contentRef} className='pb-6'>
+        <div tabIndex={-1} data-subpage-heading className='outline-hidden'>
+          <SubPageHeader
+            parentLabel={_('Reading Statistics')}
+            currentLabel={_('Reading Reports')}
+            description={_('Compare periods, rank books and authors, and save your reading report')}
+            onBack={() => onPage(null)}
+          />
+        </div>
+        <ReadingReports db={stats.db} daily={daily} />
+      </div>
+    );
+  }
 
   if (page === 'calendar') {
     return (
@@ -312,8 +330,17 @@ const ReadingStatsContent: React.FC<ReadingStatsContentProps> = ({ page, onPage 
 
   return (
     <div ref={contentRef} className='flex flex-col gap-6 pb-6'>
-      <BoxedList title={_('Reading Time')} innerClassName='pe-4 py-4'>
-        <ReadingTimeChart daily={daily} />
+      <BoxedList title={_('Reading Time')} innerClassName='pe-4 pt-4'>
+        <div className='pb-3'>
+          <ReadingTimeChart daily={daily} />
+        </div>
+        <NavigationRow
+          title={_('Reading Reports')}
+          icon={MdInsights}
+          onClick={() => onPage('reports')}
+          data-setting-id={PAGE_ENTRY.reports}
+          className='pe-0 text-start'
+        />
       </BoxedList>
       <BoxedList title={_('Activity')} innerClassName='pe-4 pt-4'>
         <div className='pb-4'>
